@@ -245,7 +245,7 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
     });
     // A separate Matter node (mode: 'server') owns its Root Node, so it can carry the Root Node clusters a Camera requires
     // (Power Source, Time Synchronization, TLS Certificate Management and TLS Client Management), which a bridged Camera cannot.
-    if (serverChime.serverNode) await addRootNodeCamera(serverChime);
+    if (serverChime.serverNode) addRootNodeCamera(serverChime);
 
     const serverDoorbell = new Doorbell('Server Doorbell', 'SERVER-DOORBELL-001', {
       tagList: [getSemtag(CommonNumberTag.One, 'Server Doorbell')],
@@ -254,7 +254,7 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
     await this.addDevice(serverDoorbell);
     // A separate Matter node (mode: 'server') owns its Root Node, so it can carry the Root Node clusters a Camera requires
     // (Power Source, Time Synchronization, TLS Certificate Management and TLS Client Management), which a bridged Camera cannot.
-    if (serverDoorbell.serverNode) await addRootNodeCamera(serverDoorbell);
+    if (serverDoorbell.serverNode) addRootNodeCamera(serverDoorbell);
 
     // 2 separate Matter node (mode: 'server'), rather than a second bridged endpoint, so Intercom 1 and Intercom 2 can
     // be bound to each other to test two-way calling (see the README's Intercom pairing section).
@@ -267,7 +267,7 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
     await this.addDevice(serverIntercom1);
     // A separate Matter node (mode: 'server') owns its Root Node, so it can carry the Root Node clusters a Camera requires
     // (Power Source, Time Synchronization, TLS Certificate Management and TLS Client Management), which a bridged Camera cannot.
-    if (serverIntercom1.serverNode) await addRootNodeCamera(serverIntercom1);
+    if (serverIntercom1.serverNode) addRootNodeCamera(serverIntercom1);
 
     const serverIntercom2 = new Intercom('Server Intercom 2', 'SERVER-INTERCOM2-001', {
       tagList: [getSemtag(CommonNumberTag.Two, 'Server Intercom 2')],
@@ -277,7 +277,7 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
     await this.addDevice(serverIntercom2);
     // A separate Matter node (mode: 'server') owns its Root Node, so it can carry the Root Node clusters a Camera requires
     // (Power Source, Time Synchronization, TLS Certificate Management and TLS Client Management), which a bridged Camera cannot.
-    if (serverIntercom2.serverNode) await addRootNodeCamera(serverIntercom2);
+    if (serverIntercom2.serverNode) addRootNodeCamera(serverIntercom2);
 
     const serverCamera = new Camera('Server Camera', 'SERVER-CAMERA-001', {
       identifyTime: 5,
@@ -289,7 +289,7 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
     await this.addDevice(serverCamera);
     // A separate Matter node (mode: 'server') owns its Root Node, so it can carry the Root Node clusters a Camera requires
     // (Power Source, Time Synchronization, TLS Certificate Management and TLS Client Management), which a bridged Camera cannot.
-    if (serverCamera.serverNode) await addRootNodeCamera(serverCamera);
+    if (serverCamera.serverNode) addRootNodeCamera(serverCamera);
 
     this.log.info(`Platform ${this.config.name} started successfully`);
   }

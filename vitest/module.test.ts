@@ -48,7 +48,7 @@ vi.mock('matterbridge/utils', async (importOriginal) => ({ ...(await importOrigi
 
 // addRootNodeCamera() is tested in vitest/rootNode.test.ts: here only check that onStart() calls it on the Server Camera
 const rootNode = vi.hoisted(() => ({
-  addRootNodeCamera: vi.fn(async (device: unknown) => device),
+  addRootNodeCamera: vi.fn((device: unknown) => device),
 }));
 
 vi.mock('../src/rootNode.js', () => rootNode);

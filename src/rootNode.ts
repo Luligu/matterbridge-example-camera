@@ -30,6 +30,28 @@ import { PowerSource, TimeSynchronization } from 'matterbridge/matter/clusters';
 import { EndpointNumber } from 'matterbridge/matter/types';
 
 /**
+ * Wired Power Source server for a Root Node that is already installed (added with `behaviors.require()` after the
+ * server node is created).
+ *
+ * Requiring a behavior on an installed endpoint fires `ServersChanged`, so the Descriptor reactor opens its own
+ * transaction and locks `descriptor.state` to rewrite the serverList. The late activation of `PowerSourceServer`
+ * then calls `DescriptorServer.addDeviceTypes('PowerSource')` in `initialize()`, which locks `descriptor.state`
+ * synchronously and fails with `synchronous-transaction-conflict`.
+ *
+ * This server first adds the Descriptor and itself to the late activation transaction and awaits `begin()`, so the
+ * locks are acquired asynchronously after the Descriptor reactor commits. The Power Source device type and the
+ * Power Source cluster are then written in the same transaction.
+ */
+export class RootPowerSourceServer extends PowerSourceServer.with(PowerSource.Feature.Wired) {
+  override async initialize(): Promise<void> {
+    const descriptor = await this.agent.load(DescriptorServer);
+    await this.context.transaction.addResources(descriptor, this);
+    await this.context.transaction.begin();
+    await super.initialize();
+  }
+}
+
+/**
  * Configures the Root Node (endpoint 0) of a `mode: 'server'` Camera device's own Matter server node with the
  * clusters required by the Camera device type's Root Node Condition Requirements (Matter 1.6.1 Device Library
  * specification, clause 16.1.5 "Condition Requirements"): `TLSCertificatesCond`, `PowerSourceCond`,
@@ -49,7 +71,7 @@ import { EndpointNumber } from 'matterbridge/matter/types';
  * @param {MatterbridgeEndpoint} device - A Camera device registered with `mode: 'server'`. Must be called after
  * `await this.registerDevice(device)` has resolved, since `device.serverNode` (the independent Matter server node
  * hosting the device's own Root Node) is only created as part of device registration.
- * @returns {Promise<MatterbridgeEndpoint>} The same device, for chaining.
+ * @returns {MatterbridgeEndpoint} The same device, for chaining.
  * @throws {Error} If `device.serverNode` is not set, i.e. the device was not registered with `mode: 'server'`.
  *
  * @remarks
@@ -57,7 +79,7 @@ import { EndpointNumber } from 'matterbridge/matter/types';
  * plugin code to configure a `mode: 'server'` device's Root Node, so this helper reaches into the underlying
  * matter.js `ServerNode` directly. It may need to be revisited if Matterbridge core adds first-class support for this.
  */
-export async function addRootNodeCamera(device: MatterbridgeEndpoint): Promise<MatterbridgeEndpoint> {
+export function addRootNodeCamera(device: MatterbridgeEndpoint): MatterbridgeEndpoint {
   if (!device.serverNode) {
     throw new Error(`addRootNodeCamera requires device.serverNode to be set: register the device with mode: 'server' before calling this helper.`);
   }
@@ -66,10 +88,7 @@ export async function addRootNodeCamera(device: MatterbridgeEndpoint): Promise<M
   // Matter 1.6.1 § 16.1.5 and § 2.1.4: PowerSourceCond is mandatory for a Camera, so the Power Source device type is on the Root Node.
   // Matterbridge already adds a Wired Power Source to the Root Node with --root-power-source or MATTERBRIDGE_CHIP_TEST: keep it.
   if (!root.behaviors.supported.powerSource) {
-    await root.act((agent) => {
-      agent.get(DescriptorServer).addDeviceTypes('PowerSource');
-    });
-    root.behaviors.require(PowerSourceServer.with(PowerSource.Feature.Wired), {
+    root.behaviors.require(RootPowerSourceServer, {
       status: PowerSource.PowerSourceStatus.Active,
       order: 0,
       description: 'AC Power',
@@ -77,8 +96,8 @@ export async function addRootNodeCamera(device: MatterbridgeEndpoint): Promise<M
       wiredCurrentType: PowerSource.WiredCurrentType.Ac,
     });
   }
-  // PowerSourceServer.initialize() adds the Power Source (0x0011) device type to the Root Node's Descriptor
-  // deviceTypeList automatically, alongside the Root Node (0x0016) entry matter.js already sets.
+  // RootPowerSourceServer.initialize() adds the Power Source (0x0011) device type to the Root Node's Descriptor
+  // deviceTypeList, alongside the Root Node (0x0016) entry matter.js already sets, in the same transaction.
 
   // Matter 1.6.1 § 16.1.5 and § 2.1.6: TimeSyncWithClientCond, TimeSyncWithNTPCCond and TimeSyncWithTZCond are mandatory for a Camera, so the
   // Root Node has Time Synchronization with the TimeSyncClient, NTPClient and TimeZone features, backed by the host clock.

@@ -12,9 +12,9 @@ const MATTER_CREATE_ONLY = true;
 import type { MatterbridgeEndpoint } from 'matterbridge';
 import { MATTER_EPOCH_US, MatterbridgeTimeSynchronizationServer, MatterbridgeTlsCertificateManagementServer, MatterbridgeTlsClientManagementServer } from 'matterbridge/behaviors';
 import { Camera } from 'matterbridge/devices/camera';
-import { PowerSourceServer, TlsCertificateManagementServer, TlsClientManagementServer } from 'matterbridge/matter/behaviors';
+import { DescriptorServer, PowerSourceServer, TlsCertificateManagementServer, TlsClientManagementServer } from 'matterbridge/matter/behaviors';
 import { PowerSource, TimeSynchronization } from 'matterbridge/matter/clusters';
-import { EndpointNumber } from 'matterbridge/matter/types';
+import { DeviceTypeId, EndpointNumber } from 'matterbridge/matter/types';
 import {
   createServerNode,
   createTestEnvironment,
@@ -29,7 +29,7 @@ import {
   stopServerNode,
 } from 'matterbridge/test-utils/vitest';
 
-import { addRootNodeCamera } from '../src/rootNode.js';
+import { addRootNodeCamera, RootPowerSourceServer } from '../src/rootNode.js';
 
 await setupTest(NAME);
 
@@ -67,12 +67,10 @@ describe('addRootNodeCamera', () => {
     vi.restoreAllMocks();
   });
 
-  it('should throw if device.serverNode is not set', async () => {
+  it('should throw if device.serverNode is not set', () => {
     const device = new Camera('Root Node Camera No Server', 'ROOTNODE-NOSERVER');
     expect(device.serverNode).toBeUndefined();
-    await expect(addRootNodeCamera(device)).rejects.toThrow(
-      `addRootNodeCamera requires device.serverNode to be set: register the device with mode: 'server' before calling this helper.`,
-    );
+    expect(() => addRootNodeCamera(device)).toThrow(`addRootNodeCamera requires device.serverNode to be set: register the device with mode: 'server' before calling this helper.`);
   });
 
   it('should keep the Power Source that Matterbridge already added to the Root Node', async () => {
@@ -81,7 +79,7 @@ describe('addRootNodeCamera', () => {
     const device = new Camera('Root Node Camera Power Source', 'ROOTNODE-POWERSOURCE');
     device.serverNode = { behaviors: { supported: { powerSource: PowerSourceServer.with(PowerSource.Feature.Wired) }, require } } as unknown as MatterbridgeEndpoint['serverNode'];
 
-    expect(await addRootNodeCamera(device)).toBe(device);
+    expect(addRootNodeCamera(device)).toBe(device);
 
     expect(require.mock.calls.map(([type]) => type)).toEqual([
       MatterbridgeTimeSynchronizationServer,
@@ -101,7 +99,7 @@ describe('addRootNodeCamera', () => {
       behaviors: { supported: { powerSource: PowerSourceServer.with(PowerSource.Feature.Wired), [id]: behavior }, require },
     } as unknown as MatterbridgeEndpoint['serverNode'];
 
-    expect(await addRootNodeCamera(device)).toBe(device);
+    expect(addRootNodeCamera(device)).toBe(device);
     expect(require.mock.calls.map(([type]) => type)).toEqual(
       [MatterbridgeTimeSynchronizationServer, MatterbridgeTlsCertificateManagementServer, MatterbridgeTlsClientManagementServer].filter((type) => type !== behavior),
     );
@@ -111,15 +109,12 @@ describe('addRootNodeCamera', () => {
     const device = new Camera('Root Node Camera', 'ROOTNODE-CAMERA');
     device.serverNode = server;
 
-    expect(await addRootNodeCamera(device)).toBe(device);
+    expect(addRootNodeCamera(device)).toBe(device);
 
-    // KNOWN ISSUE: dynamically requiring PowerSourceServer on an already-installed ServerNode currently
-    // crashes in the installed matter.js version: PowerSourceServer.initialize() synchronously writes to the
-    // Descriptor's deviceTypeList, which races the Descriptor's own reactor triggered by the same late-activation
-    // and throws `synchronous-transaction-conflict`. Until that's resolved upstream, only check that the behavior
-    // was required with the correct options, without forcing full construction.
-    expect(server.behaviors.has(PowerSourceServer.with(PowerSource.Feature.Wired))).toBe(true);
-    expect(server.behaviors.optionsFor(PowerSourceServer)).toEqual({
+    // RootPowerSourceServer acquires the Descriptor lock asynchronously, so the Power Source device type and cluster are
+    // added in the same transaction without the `synchronous-transaction-conflict` with the Descriptor reactor.
+    expect(server.behaviors.has(RootPowerSourceServer)).toBe(true);
+    expect(server.behaviors.optionsFor(RootPowerSourceServer)).toEqual({
       status: PowerSource.PowerSourceStatus.Active,
       order: 0,
       description: 'AC Power',
@@ -130,6 +125,7 @@ describe('addRootNodeCamera', () => {
     // Force construction of the dynamically required behaviors: root.behaviors.require() only builds their backing
     // immediately when the type is `early`; otherwise construction is deferred until something accesses the behavior.
     await server.act(async (agent) => {
+      await agent.load(RootPowerSourceServer);
       await agent.load(MatterbridgeTimeSynchronizationServer);
       await agent.load(MatterbridgeTlsCertificateManagementServer);
       await agent.load(MatterbridgeTlsClientManagementServer);
@@ -138,6 +134,11 @@ describe('addRootNodeCamera', () => {
       expect(agent.get(MatterbridgeTlsClientManagementServer)).toBeInstanceOf(MatterbridgeTlsClientManagementServer);
       expect(agent.get(MatterbridgeTlsClientManagementServer)).toBeInstanceOf(TlsClientManagementServer);
     });
+
+    // The Root Node lists the Power Source device type and reports the Wired Power Source
+    expect(server.stateOf(DescriptorServer).deviceTypeList.map((dt) => dt.deviceType)).toEqual([DeviceTypeId(0x0016), DeviceTypeId(0x0011)]);
+    expect(server.stateOf(RootPowerSourceServer).status).toBe(PowerSource.PowerSourceStatus.Active);
+    expect(server.stateOf(RootPowerSourceServer).wiredCurrentType).toBe(PowerSource.WiredCurrentType.Ac);
 
     // The Time Synchronization server reports the host clock
     const timeSyncState = server.stateOf(MatterbridgeTimeSynchronizationServer);

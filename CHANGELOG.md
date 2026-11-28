@@ -43,6 +43,7 @@ If you like this project and find it useful, please consider giving it a star on
 - [package]: Set the automator workflow to dev.
 - [servers]: Use the Time Synchronization and TLS servers from Matterbridge; remove their local implementations and unit tests.
 - [rootNode]: Add the Server Camera, a `mode: 'server'` Camera whose own Root Node gets the Power Source, Time Synchronization, TLS Certificate Management and TLS Client Management servers from `addRootNodeCamera`.
+- [rootNode]: Add `RootPowerSourceServer`, which locks the Descriptor asynchronously so the Power Source device type and cluster are added in the same transaction; `addRootNodeCamera` is now synchronous.
 - [package]: Upgrade package.
 - [package]: Bump `@types/node` to v.26.6.6.
 - [package]: Bump `oxfmt` to v.0.79.0.
