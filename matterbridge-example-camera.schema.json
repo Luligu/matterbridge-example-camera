@@ -112,6 +112,12 @@
       "type": "boolean",
       "default": true
     },
+    "nightVision": {
+      "title": "Night Vision",
+      "description": "Expose the NightVision (NV) feature and its attributes (NightVisionUsesInfrared, NightVision, NightVisionIllum) on the camera devices.",
+      "type": "boolean",
+      "default": true
+    },
     "hardPrivacyModeOn": {
       "title": "Hard Privacy Mode On",
       "description": "Initial state of the read-only HardPrivacyModeOn physical privacy switch exposed on the camera devices. When enabled, WebRTC media is paused and new WebRTC sessions and snapshots are blocked.",

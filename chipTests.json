@@ -12,6 +12,7 @@
     "privacy": true,
     "watermark": true,
     "osd": true,
+    "nightVision": true,
     "hardPrivacyModeOn": false,
     "animationInterval": 0,
     "debug": false,
