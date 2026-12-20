@@ -150,6 +150,7 @@ describe('TestPlatform', () => {
       expect(emptyConfigPlatform.config.watermark).toBe(true);
       expect(emptyConfigPlatform.config.osd).toBe(true);
       expect(emptyConfigPlatform.config.nightVision).toBe(true);
+      expect(emptyConfigPlatform.config.storage).toBe(true);
       expect(emptyConfigPlatform.config.hardPrivacyModeOn).toBe(false);
       expect(emptyConfigPlatform.weriftOfferOptions).toEqual({
         offerVideo: true,
@@ -274,11 +275,11 @@ describe('TestPlatform', () => {
   });
 
   it.each([
-    { privacy: false, watermark: false, osd: false, nightVision: true, hardPrivacyModeOn: true },
-    { privacy: true, watermark: true, osd: true, nightVision: false, hardPrivacyModeOn: false },
+    { privacy: false, watermark: false, osd: false, nightVision: true, storage: true, hardPrivacyModeOn: true },
+    { privacy: true, watermark: true, osd: true, nightVision: false, storage: false, hardPrivacyModeOn: false },
   ])(
-    'should propagate privacy=$privacy, watermark=$watermark, osd=$osd, nightVision=$nightVision, hardPrivacyModeOn=$hardPrivacyModeOn to all camera devices and disable video on audio-only devices',
-    async ({ privacy, watermark, osd, nightVision, hardPrivacyModeOn }) => {
+    'should propagate privacy=$privacy, watermark=$watermark, osd=$osd, nightVision=$nightVision, storage=$storage, hardPrivacyModeOn=$hardPrivacyModeOn to all camera devices and disable video on audio-only devices',
+    async ({ privacy, watermark, osd, nightVision, storage, hardPrivacyModeOn }) => {
       const featurePlatform = new ExampleMatterbridgeCameraPlatform(matterbridge, log, {
         ...config,
         videoGenerator: 'test',
@@ -286,6 +287,7 @@ describe('TestPlatform', () => {
         watermark,
         osd,
         nightVision,
+        storage,
         hardPrivacyModeOn,
       });
       addMatterbridge(featurePlatform);
@@ -312,6 +314,7 @@ describe('TestPlatform', () => {
           expect(supportedFeatures.has('WMARK')).toBe(watermark);
           expect(supportedFeatures.has('OSD')).toBe(osd);
           expect(supportedFeatures.has('NV')).toBe(nightVision);
+          expect(supportedFeatures.has('STOR')).toBe(storage);
           const avsmOptions: { hardPrivacyModeOn?: boolean } | undefined = endpoint.behaviors.optionsFor(avsmBehavior);
           expect(avsmOptions?.hardPrivacyModeOn).toBe(hardPrivacyModeOn);
         }

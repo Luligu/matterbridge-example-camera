@@ -43,6 +43,7 @@ If you like this project and find it useful, please consider giving it a star on
 - [config]: Add the `640x360`, `1280x960` and `320x240` video resolutions and the matching bitrate hints.
 - [config]: Add the `privacy`, `watermark` and `osd` boolean options (default `true`) and pass them to all camera devices.
 - [config]: Add the `nightVision` boolean option (default `true`) and pass it to all camera devices.
+- [config]: Add the `storage` boolean option (default `true`) and pass it to all camera devices.
 - [config]: Add the `hardPrivacyModeOn` boolean option (default `false`) and pass it to all camera devices.
 - [devices]: Add the `CameraController` device.
 

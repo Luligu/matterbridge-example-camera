@@ -62,6 +62,7 @@ export type CameraPlatformConfig = PlatformConfig & {
   watermark: boolean;
   osd: boolean;
   nightVision?: boolean;
+  storage?: boolean;
   hardPrivacyModeOn: boolean;
   animationInterval: number;
 };
@@ -114,6 +115,7 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
     this.config.watermark ??= true;
     this.config.osd ??= true;
     this.config.nightVision ??= true;
+    this.config.storage ??= true;
     this.config.hardPrivacyModeOn ??= false;
     this.config.animationInterval ??= 60;
     this.config.debug ??= false;
@@ -201,6 +203,7 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
       watermark: this.config.watermark,
       osd: this.config.osd,
       nightVision: this.config.nightVision,
+      storage: this.config.storage,
       hardPrivacyModeOn: this.config.hardPrivacyModeOn,
       weriftOfferOptions: { ...this.weriftOfferOptions },
     });
@@ -214,6 +217,7 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
       watermark: this.config.watermark,
       osd: this.config.osd,
       nightVision: this.config.nightVision,
+      storage: this.config.storage,
       hardPrivacyModeOn: this.config.hardPrivacyModeOn,
       weriftOfferOptions: { ...this.weriftOfferOptions },
     });
@@ -227,6 +231,7 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
         watermark: this.config.watermark,
         osd: this.config.osd,
         nightVision: this.config.nightVision,
+        storage: this.config.storage,
         hardPrivacyModeOn: this.config.hardPrivacyModeOn,
         weriftOfferOptions: { ...this.weriftOfferOptions },
       },
@@ -249,6 +254,7 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
         watermark: this.config.watermark,
         osd: this.config.osd,
         nightVision: this.config.nightVision,
+        storage: this.config.storage,
         hardPrivacyModeOn: this.config.hardPrivacyModeOn,
         weriftOfferOptions: { ...this.weriftOfferOptions },
       },
@@ -322,6 +328,7 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
       watermark: this.config.watermark,
       osd: this.config.osd,
       nightVision: this.config.nightVision,
+      storage: this.config.storage,
       hardPrivacyModeOn: this.config.hardPrivacyModeOn,
       tagList: [getSemtag(CommonNumberTag.One, 'Server Camera')],
       mode: 'server',

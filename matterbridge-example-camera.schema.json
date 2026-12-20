@@ -118,6 +118,12 @@
       "type": "boolean",
       "default": true
     },
+    "storage": {
+      "title": "Local Storage",
+      "description": "Expose the LocalStorage (STOR) feature and its attributes (LocalVideoRecordingEnabled, LocalSnapshotRecordingEnabled) on the camera devices.",
+      "type": "boolean",
+      "default": true
+    },
     "hardPrivacyModeOn": {
       "title": "Hard Privacy Mode On",
       "description": "Initial state of the read-only HardPrivacyModeOn physical privacy switch exposed on the camera devices. When enabled, WebRTC media is paused and new WebRTC sessions and snapshots are blocked.",
