@@ -48,7 +48,7 @@ vi.mock('matterbridge/utils', async (importOriginal) => ({ ...(await importOrigi
 
 // addRootNodeCamera() is tested in vitest/rootNode.test.ts: here only check that onStart() calls it on the Server Camera
 const rootNode = vi.hoisted(() => ({
-  addRootNodeCamera: vi.fn((device: unknown) => device),
+  addRootNodeCamera: vi.fn(async (device: unknown) => device),
 }));
 
 vi.mock('../src/rootNode.js', () => rootNode);
@@ -70,6 +70,10 @@ describe('TestPlatform', () => {
     videoResolution: '640x480',
     videoBitrate: 1000,
     audioGenerator: 'none',
+    privacy: true,
+    watermark: true,
+    osd: true,
+    hardPrivacyModeOn: false,
     animationInterval: 0,
     debug: false,
     unregisterOnShutdown: false,
@@ -111,13 +115,23 @@ describe('TestPlatform', () => {
   });
 
   it('should throw error in load when version is not valid', () => {
-    expect(() => initializePlugin({ ...matterbridge, matterbridgeVersion: '3.11.2' }, log, config)).toThrow(
-      'This plugin requires Matterbridge version >= "3.11.3". Please update Matterbridge to the latest version in the frontend.',
+    expect(() => initializePlugin({ ...matterbridge, matterbridgeVersion: '3.11.8' }, log, config)).toThrow(
+      'This plugin requires Matterbridge version >= "3.11.9". Please update Matterbridge to the latest version in the frontend.',
     );
   });
 
   it('should add empty selection lists when the config omits them', async () => {
-    const emptyConfig = { ...config, whiteList: undefined, blackList: undefined, autoInstallFfmpeg: undefined, videoSource: undefined } as unknown as CameraPlatformConfig;
+    const emptyConfig = {
+      ...config,
+      whiteList: undefined,
+      blackList: undefined,
+      autoInstallFfmpeg: undefined,
+      videoSource: undefined,
+      privacy: undefined,
+      watermark: undefined,
+      osd: undefined,
+      hardPrivacyModeOn: undefined,
+    } as unknown as CameraPlatformConfig;
     const emptyConfigPlatform = new ExampleMatterbridgeCameraPlatform(matterbridge, log, emptyConfig);
     addMatterbridge(emptyConfigPlatform);
     vi.spyOn(emptyConfigPlatform, 'registerDevice').mockResolvedValue();
@@ -132,6 +146,10 @@ describe('TestPlatform', () => {
       expect(emptyConfigPlatform.config.videoSource).toBeUndefined();
       expect(emptyConfigPlatform.config.videoResolution).toBe('640x480');
       expect(emptyConfigPlatform.config.audioGenerator).toBe('none');
+      expect(emptyConfigPlatform.config.privacy).toBe(true);
+      expect(emptyConfigPlatform.config.watermark).toBe(true);
+      expect(emptyConfigPlatform.config.osd).toBe(true);
+      expect(emptyConfigPlatform.config.hardPrivacyModeOn).toBe(false);
       expect(emptyConfigPlatform.weriftOfferOptions).toEqual({
         offerVideo: true,
         offerAudio: true,
@@ -142,7 +160,7 @@ describe('TestPlatform', () => {
         audioSource: 'none',
         audioSourceDevice: undefined,
       });
-      expect(emptyConfigPlatform.getSelectDevices()).toHaveLength(14);
+      expect(emptyConfigPlatform.getSelectDevices()).toHaveLength(15);
     } finally {
       await emptyConfigPlatform.onShutdown();
     }
@@ -190,9 +208,12 @@ describe('TestPlatform', () => {
 
   it.each([
     ['auto', undefined],
-    ['640x480', '640x480'],
-    ['1280x720', '1280x720'],
     ['1920x1080', '1920x1080'],
+    ['1280x720', '1280x720'],
+    ['640x360', '640x360'],
+    ['1280x960', '1280x960'],
+    ['640x480', '640x480'],
+    ['320x240', '320x240'],
   ] as const)('should apply the configured %s webcam resolution', (videoResolution, expectedResolution) => {
     const webcamPlatform = new ExampleMatterbridgeCameraPlatform(matterbridge, log, {
       ...config,
@@ -250,6 +271,62 @@ describe('TestPlatform', () => {
       await snapshotPlatform.onShutdown();
     }
   });
+
+  it.each([
+    { privacy: false, watermark: false, osd: false, hardPrivacyModeOn: true },
+    { privacy: true, watermark: true, osd: true, hardPrivacyModeOn: false },
+  ])(
+    'should propagate privacy=$privacy, watermark=$watermark, osd=$osd, hardPrivacyModeOn=$hardPrivacyModeOn to all camera devices and disable video on audio-only devices',
+    async ({ privacy, watermark, osd, hardPrivacyModeOn }) => {
+      const featurePlatform = new ExampleMatterbridgeCameraPlatform(matterbridge, log, {
+        ...config,
+        videoGenerator: 'test',
+        privacy,
+        watermark,
+        osd,
+        hardPrivacyModeOn,
+      });
+      addMatterbridge(featurePlatform);
+      const registerSpy = vi.spyOn(featurePlatform, 'registerDevice').mockResolvedValue();
+
+      try {
+        await featurePlatform.onStart();
+
+        const devices = registerSpy.mock.calls.map(([device]) => device);
+        const getCameraEndpoint = (name: string): MatterbridgeEndpoint => {
+          const device = devices.find((entry) => entry.deviceName === name);
+          if (!device) throw new Error(`${name} not registered`);
+          if (device.behaviors.supported.cameraAvStreamManagement) return device;
+          const child = device.getChildEndpointById('Camera');
+          if (!child) throw new Error(`Camera child endpoint not found on ${name}`);
+          return child;
+        };
+
+        for (const name of ['Camera', 'PTZ Camera', 'Floodlight Camera', 'Video Doorbell', 'Server Camera']) {
+          const endpoint = getCameraEndpoint(name);
+          const avsmBehavior = endpoint.behaviors.supported.cameraAvStreamManagement;
+          const supportedFeatures = (avsmBehavior.schema as unknown as { supportedFeatures: ReadonlySet<string> }).supportedFeatures;
+          expect(supportedFeatures.has('PRIV')).toBe(privacy);
+          expect(supportedFeatures.has('WMARK')).toBe(watermark);
+          expect(supportedFeatures.has('OSD')).toBe(osd);
+          const avsmOptions: { hardPrivacyModeOn?: boolean } | undefined = endpoint.behaviors.optionsFor(avsmBehavior);
+          expect(avsmOptions?.hardPrivacyModeOn).toBe(hardPrivacyModeOn);
+        }
+
+        for (const name of ['Audio Doorbell', 'Intercom', 'Server Intercom 1', 'Server Intercom 2']) {
+          const device = devices.find((entry) => entry.deviceName === name);
+          if (!device) throw new Error(`${name} not registered`);
+          const webrtcOptions: { weriftOfferOptions?: { offerVideo?: boolean; videoSource?: string } } | undefined = device.behaviors.optionsFor(
+            device.behaviors.supported.webRtcTransportProvider,
+          );
+          expect(webrtcOptions?.weriftOfferOptions?.offerVideo).toBe(false);
+          expect(webrtcOptions?.weriftOfferOptions?.videoSource).toBe('none');
+        }
+      } finally {
+        await featurePlatform.onShutdown();
+      }
+    },
+  );
 
   it('should install ffmpeg on start when running in a container without the docker parameter and ffmpeg is missing', async () => {
     const containerPlatform = new ExampleMatterbridgeCameraPlatform(matterbridge, log, { ...config, whiteList: ['No devices'] });
@@ -385,6 +462,7 @@ describe('TestPlatform', () => {
     expect(platform.getDeviceById('FloodlightCamera-FLOODLIGHTCAMERA-001')).toBeDefined();
     expect(platform.getDeviceById('Intercom-INTERCOM-001')).toBeDefined();
     expect(platform.getDeviceById('VideoDoorbell-VIDEODOORBELL-001')).toBeDefined();
+    expect(platform.getDeviceById('CameraController-CAMERACONTROLLER-001')).toBeDefined();
     const serverChime = platform.getDeviceById('ServerChime-SERVER-CHIME-001');
     expect(serverChime).toBeDefined();
     expect(platform.getDeviceById('ServerDoorbell-SERVER-DOORBELL-001')).toBeDefined();
@@ -392,7 +470,7 @@ describe('TestPlatform', () => {
     expect(platform.getDeviceById('ServerIntercom2-SERVER-INTERCOM2-001')).toBeDefined();
     const serverCamera = platform.getDeviceById('ServerCamera-SERVER-CAMERA-001');
     expect(serverCamera).toBeDefined();
-    expect(platform.size()).toBe(14);
+    expect(platform.size()).toBe(15);
     // The test environment does not create the server node of a mode: 'server' device, so the Root Node is not configured
     expect(serverCamera?.serverNode).toBeUndefined();
     expect(rootNode.addRootNodeCamera).not.toHaveBeenCalled();

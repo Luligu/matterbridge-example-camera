@@ -8,6 +8,10 @@
   "videoResolution": "auto",
   "videoBitrate": 1000,
   "audioGenerator": "test",
+  "privacy": true,
+  "watermark": true,
+  "osd": true,
+  "hardPrivacyModeOn": false,
   "animationInterval": 60,
   "debug": false,
   "unregisterOnShutdown": false

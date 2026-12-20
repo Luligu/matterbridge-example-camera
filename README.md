@@ -21,7 +21,7 @@
 
 ---
 
-This repository is used to create all Camera Device Types in chapter 16 of Matter specs 1.6.0.
+This repository is used to create all Camera Device Types in chapter 16 of Matter specs 1.6.1.
 
 It also tests the client cluster interaction.
 
@@ -33,14 +33,13 @@ Thanks to [Ludovic BOUÉ](https://github.com/lboue) for his contributions to thi
 
 - `src/module.ts` will create all device types for easy testing;
 - the device types and the WebRTC stack come from matterbridge (`matterbridge/devices/camera`), see the [Matterbridge cameras](https://matterbridge.io/Camera.html) guide;
-- `src/rootNode.ts` preserves existing Root Node servers and adds the missing Root Node clusters a Camera requires (Power Source, Time Synchronization, TLS Certificate Management and TLS Client Management) to a `mode: 'server'` Camera. `src/module.ts` creates the **Server Camera** (`SERVER-CAMERA-001`) as its own Matter node and calls it on that node;
+- `src/rootNode.ts` preserves existing Root Node servers, adds the missing Root Node clusters a Camera requires (Power Source, Time Synchronization, TLS Certificate Management and TLS Client Management), and ensures the Time Synchronization client cluster is listed in the Root Node Descriptor `clientList` on a `mode: 'server'` Camera. `src/module.ts` creates the **Server Camera** (`SERVER-CAMERA-001`) as its own Matter node and calls it on that node;
 - `MatterbridgeTimeSynchronizationServer` from `matterbridge/behaviors` is the Time Synchronization server used there, with the TimeSyncClient, NtpClient and TimeZone features. It reports the host clock (MillisecondsGranularity) and implements SetTrustedTimeSource, SetDefaultNTP, SetTimeZone and SetDSTOffset with their validation and events; SetUTCTime is refused with TimeNotAccepted since the host clock is kept.
 - `MatterbridgeTlsCertificateManagementServer` and `MatterbridgeTlsClientManagementServer` from `matterbridge/behaviors` are the TLS Certificate Management and TLS Client Management servers used there, per Matter 1.6.1: per fabric root and client certificates (stored nonvolatile, with the client private keys) and TLS endpoints. The certificate payloads are in the ProvisionedRootCertificates and ProvisionedClientCertificates attributes only when read over a Large Message capable transport (TCP).
-- The Root Node servers of the Server Camera are tested with the CHIP harness (`npm run chip:test:servercamera`, see `chipTests.md`).
 
 ## Requirements
 
-Requires Matterbridge `3.11.3` or later.
+Requires Matterbridge `3.11.9` or later.
 
 Requires [`ffmpeg`](https://ffmpeg.org/) to be installed on the host or in the container. The resolver checks the system command and common installation directories on Linux, macOS, and Windows.
 
@@ -98,14 +97,14 @@ Features:
 
 Features:
 
-- Exposes the Camera AV Stream Management cluster with the Video, Audio, Snapshot and ImageControl features.
+- Exposes the Camera AV Stream Management cluster with the Video, Audio, Snapshot and ImageControl features, plus the configurable Privacy, Watermark and OnScreenDisplay features (`privacy`, `watermark`, `osd`, all default `true`) and the read-only `HardPrivacyModeOn` attribute (`hardPrivacyModeOn`, default `false`).
 - Exposes the WebRtcTransportProvider cluster and registers a WebRtcTransportRequestor client, so a bound device can solicit and receive WebRTC offers.
 - Allocates WebRTC session identifiers monotonically from 0 through 65534, wrapping to 0 and skipping identifiers that still belong to active sessions, as required by Matter 1.6.
 - Automatically selects or allocates a video/audio stream when a client's `SolicitOffer`/`ProvideOffer` omits `videoStreams`/`audioStreams` (and their deprecated single-id counterparts), per the Matter specification's automatic stream selection for revision 1 clients. This is required to interoperate with clients that never allocate streams explicitly, such as Home Assistant's Matter camera integration.
 - Supports configurable stream usages and priorities, encoder limits, video sensor parameters, viewport, rate-distortion trade-off points, and microphone capabilities.
 - Optional Identify cluster support, with configurable identify time and type. Set to Identify.IdentifyType.None to omit the cluster entirely.
 - Configurable Power Source cluster type: Rechargeable, Replaceable, Battery, Wired, or None to omit the Power Source cluster entirely.
-- Additionally exposes the Camera AV Settings User Level Management cluster with the MechanicalPan, MechanicalTilt and MechanicalZoom features, so a controller can move the camera to an absolute pan/tilt/zoom position (`MPTZSetPosition`) or by a relative delta (`MPTZRelativeMove`). The MechanicalPresets and DigitalPtz features are not part of this example.
+- Additionally exposes the Camera AV Settings User Level Management cluster with the MechanicalPan, MechanicalTilt, MechanicalZoom, MechanicalPresets and DigitalPtz features on PTZ cameras (`ptz: true`), so a controller can move the camera to an absolute pan/tilt/zoom position (`MPTZSetPosition`), by a relative delta (`MPTZRelativeMove`), save/recall presets, or adjust the digital viewport.
 - `MPTZSetPosition` rejects an absolute pan, tilt, or zoom value outside of the configured range with a ConstraintError.
 - `MPTZRelativeMove` adds the pan/tilt/zoom delta directly to the current position, clamping the result to the configured range instead of rejecting it, since a relative move is expected to just stop at the mechanical limit.
 - Configurable pan (`panMin`/`panMax`), tilt (`tiltMin`/`tiltMax`) and zoom (`zoomMax`) ranges, and initial `mptzPosition`. Defaults: pan -170° to 170°, tilt -20° to 90°, zoom 1 to 10, starting position `{ pan: 0, tilt: 0, zoom: 1 }`.
@@ -147,7 +146,7 @@ Features:
 
 Features:
 
-- A composite device type, always defined via endpoint composition: the root endpoint exposes Basic Information and, unless disabled, a Power Source cluster; the mandatory Camera child endpoint and the mandatory On/Off Light child endpoint required by the Matter specification for this device type are both created automatically by the constructor. The Camera child is wired the same way as the standalone Camera device (CameraAvStreamManagement with the Video, Audio, Snapshot and ImageControl features, and the WebRtcTransportProvider cluster and WebRtcTransportRequestor client). Each light gets its own Identify and OnOff (Lighting feature) cluster servers.
+- A composite device type, always defined via endpoint composition: the root endpoint exposes Basic Information and, unless disabled, a Power Source cluster; the mandatory Camera child endpoint and the mandatory On/Off Light child endpoint required by the Matter specification for this device type are both created automatically by the constructor. The Camera child is wired the same way as the standalone Camera device (CameraAvStreamManagement with Video, Audio, Snapshot, ImageControl, plus configurable Privacy, Watermark, OnScreenDisplay and `HardPrivacyModeOn`, and the WebRtcTransportProvider cluster and WebRtcTransportRequestor client). Each light gets its own Identify and OnOff (Lighting feature) cluster servers.
 - Exposes `addLight()` to add further On/Off Light child endpoints beyond the mandatory one, with an optional tagList for disambiguation when more than one light is present.
 - Configurable Power Source cluster type on the root endpoint: Rechargeable, Replaceable, Battery, Wired, or None to omit the Power Source cluster entirely.
 - The Camera child endpoint's Identify and CameraAvStreamManagement configuration can be customized via the `cameraOptions` constructor option, using the same fields and defaults as the standalone Camera device. The mandatory light's name, tagList, and initial state can be customized via the `lightOptions` constructor option.
@@ -156,7 +155,7 @@ Features:
 
 Features:
 
-- A composite device type, always defined via endpoint composition: the root endpoint exposes Basic Information and, unless disabled, a Power Source cluster; the mandatory Camera child endpoint and the mandatory Doorbell child endpoint required by the Matter specification for this device type are both created automatically by the constructor. The Camera child is wired the same way as the standalone Camera device (CameraAvStreamManagement with the Video, Audio, Snapshot and ImageControl features, and the WebRtcTransportProvider cluster and WebRtcTransportRequestor client). The Doorbell child is wired the same way as the standalone Doorbell device (Switch cluster with the MomentarySwitch feature only, Identify cluster always created, and the required Chime client cluster added automatically via `addChimeClient`).
+- A composite device type, always defined via endpoint composition: the root endpoint exposes Basic Information and, unless disabled, a Power Source cluster; the mandatory Camera child endpoint and the mandatory Doorbell child endpoint required by the Matter specification for this device type are both created automatically by the constructor. The Camera child is wired the same way as the standalone Camera device (CameraAvStreamManagement with Video, Audio, Snapshot, ImageControl, plus configurable Privacy, Watermark, OnScreenDisplay and `HardPrivacyModeOn`, and the WebRtcTransportProvider cluster and WebRtcTransportRequestor client). The Doorbell child is wired the same way as the standalone Doorbell device (Switch cluster with the MomentarySwitch feature only, Identify cluster always created, and the required Chime client cluster added automatically via `addChimeClient`).
 - Exposes `addDoorbell()` to add further Doorbell child endpoints beyond the mandatory one, with an optional tagList for disambiguation when more than one doorbell is present.
 - Configurable Power Source cluster type on the root endpoint: Rechargeable, Replaceable, Battery, Wired, or None to omit the Power Source cluster entirely.
 - The Camera child endpoint's Identify and CameraAvStreamManagement configuration can be customized via the `cameraOptions` constructor option, using the same fields and defaults as the standalone Camera device. The mandatory doorbell's name, tagList, and identify configuration can be customized via the `doorbellOptions` constructor option.
@@ -174,6 +173,13 @@ Features:
 Supported by:
 
 - [Matterserver dashboard](screenshots/matterserver-intercom.png)
+
+### Camera Controller
+
+Features:
+
+- Exposes the WebRtcTransportRequestor server cluster and adds the required WebRtcTransportProvider client cluster.
+- Configurable Power Source cluster type: Rechargeable, Replaceable, Battery, Wired, or None to omit the Power Source cluster entirely.
 
 ### Pairing the Server Chime and Server Doorbell to let the Doorbell play a chime
 
@@ -209,15 +215,23 @@ The platform configuration controls WebRTC video injection with these properties
 
 - `videoSource` is optional and has no default. For the `webcam` generator it contains the OS-specific ffmpeg device identifier — e.g. `/dev/video0` on Linux (v4l2), an avfoundation index such as `0` on macOS, or a device name such as `Integrated Camera` on Windows (dshow). For the `rtsp` generator it instead holds the RTSP url, e.g. `rtsp://user:password@host:554/path`. Selecting the `webcam` or `rtsp` generator without this property is a configuration error: no video track is injected and snapshots fail.
 
-- `videoResolution` is required and accepts `auto`, `640x480`, `1280x720`, or `1920x1080`. It defaults to `auto`, which follows the resolution of the video stream allocated by the controller for the session (see below), falling back to `640x480` when there is none or it is not supported. A fixed resolution always wins over what the controller requested. The actual achievable frame rate depends on the webcam and can be much lower than 30 FPS at higher resolutions (check with `v4l2-ctl -d <device> --list-formats-ext` on Linux).
+- `videoResolution` is required and accepts `auto`, `1920x1080`, `1280x720` or `640x360` (16:9), or `1280x960`, `640x480` or `320x240` (4:3). It defaults to `auto`, which follows the resolution of the video stream allocated by the controller for the session (see below), falling back to `640x360` when there is none or none of these resolutions fits it. A fixed resolution always wins over what the controller requested. The actual achievable frame rate depends on the webcam and can be much lower than 30 FPS at higher resolutions (check with `v4l2-ctl -d <device> --list-formats-ext` on Linux).
 
-- `videoBitrate` is required and accepts a number (the target encoder bitrate in kbps). It defaults to `1000`. It applies to every video source, including the `test` pattern. Since the encoder always uses `-preset ultrafast -tune zerolatency` for low-latency live view (lower compression efficiency than slower presets), suggested values are higher than typical streaming guides: ~800 for `640x480`, ~2000 for `1280x720`, ~2500 for `1920x1080`.
+- `videoBitrate` is required and accepts a number (the target encoder bitrate in kbps). It defaults to `1000`. It applies to every video source, including the `test` pattern. Since the encoder always uses `-preset ultrafast -tune zerolatency` for low-latency live view (lower compression efficiency than slower presets), suggested values are higher than typical streaming guides: ~300 for `320x240`, ~600 for `640x360`, ~800 for `640x480`, ~2000 for `1280x720`, ~2200 for `1280x960`, ~2500 for `1920x1080`.
 
 The platform configuration controls WebRTC audio injection with these properties:
 
 - `audioGenerator` is required and accepts `none`, `test`, `microphone`, or `rtsp`. It defaults to `test`, which injects a generated 440 Hz tone that beeps once per second, so the end-to-end audio path can be validated without a real microphone capture pipeline. `none` negotiates the audio transceiver (e.g. for an Intercom's "Listen" live view) without attaching a track. `microphone` captures from the configured local microphone, and `rtsp` pulls just the audio from the RTSP url configured in `audioSource` (any video in the stream is dropped).
 
 - `audioSource` is optional and has no default. For the `microphone` generator it contains the OS-specific ffmpeg device identifier — e.g. an ALSA device such as `hw:0,0` on Linux, an avfoundation audio index such as `0` on macOS, or a device name such as `Microphone Array` on Windows (dshow). For the `rtsp` generator it instead holds the RTSP url, e.g. `rtsp://user:password@host:554/path` (it can be a different camera/url than `videoSource`). Selecting the `microphone` or `rtsp` generator without this property is a configuration error: no audio track is injected.
+
+- `privacy` is an optional boolean that defaults to `true`. It exposes the writable soft recording and livestream privacy controls (`Privacy` / `PRIV`) on the camera devices; both controls start off.
+
+- `watermark` is an optional boolean that defaults to `true`. It exposes watermark control on video and snapshot streams of the camera devices; stream settings start off and do not render overlays.
+
+- `osd` is an optional boolean that defaults to `true`. It exposes on-screen display (`OnScreenDisplay`) control on video and snapshot streams of the camera devices; stream settings start off and do not render overlays.
+
+- `hardPrivacyModeOn` is an optional boolean that defaults to `false`. It sets the initial state of the read-only `HardPrivacyModeOn` physical privacy switch exposed on the camera devices (`Camera`, `PTZ Camera`, `Floodlight Camera`, `Video Doorbell`, and `Server Camera`). When `true`, WebRTC media is paused and new WebRTC sessions and snapshots are blocked.
 
 Use ffmpeg itself to list the [available capture devices](https://trac.ffmpeg.org/wiki/Capture/Webcam) and find the right value for `audioSource`:
 
@@ -247,7 +261,7 @@ Example, pulling the audio from the same RTSP camera used for `videoSource`:
 
 Snapshots (`CameraAvStreamManagement.CaptureSnapshot`) are captured with ffmpeg from the same video source: the cameras use their WebRTC video source and the Snapshot Camera, which has no video stream, uses `videoGenerator` and `videoSource` directly. With `videoGenerator: "none"` there is no source, so `CaptureSnapshot` fails.
 
-With `videoResolution: "auto"`, a real client's resolution/quality picker (e.g. in Home Assistant) drives the capture/output resolution: it allocates a video stream with `CameraAvStreamManagement.VideoStreamAllocate` before soliciting or providing a WebRTC offer, and matterbridge looks up that stream's `maxResolution` to select the resolution for the session. For `webcam` this is the capture resolution passed to ffmpeg; for `rtsp` the camera keeps streaming at its own native resolution and ffmpeg scales it to match.
+With `videoResolution: "auto"`, Matterbridge selects the largest advertised mode matching the allocated video stream's codec, `minResolution`–`maxResolution` bounds, and `minBitRate <= maxBitRate` (e.g. with the default camera, a stream up to `1280x960` capped at 500 kbps uses `1280x720`). For `webcam` this is the capture resolution passed to ffmpeg; for `rtsp` the camera keeps streaming at its own native resolution and ffmpeg scales it to fit, keeping its aspect ratio and padding with black bars (e.g. a 16:9 camera at `640x480`). See the [Stream resolution and stream allocation](https://matterbridge.io/Camera.html#stream-resolution-and-stream-allocation) section of the Matterbridge camera guide for details, including default stream 0 allocation and matter.js server dashboard reuse behavior.
 
 Use ffmpeg itself to list the [available capture devices](https://trac.ffmpeg.org/wiki/Capture/Webcam) and find the right value for `videoSource`:
 
@@ -323,25 +337,13 @@ Example, pulling from a real RTSP camera and scaling to whatever resolution the 
 }
 ```
 
-### Known limitation: mDNS ICE candidates can't be resolved across a Docker Desktop host boundary
+### WebRTC networking and troubleshooting
 
-When matterbridge runs in a container (e.g. via Docker Desktop on Windows/macOS) and the WebRTC-consuming page runs in a browser on the host machine — for example the matterjs-server dashboard — `provideIceCandidates` can fail every candidate with `ICE candidate apply timeout after 5000ms`, even though matterbridge and the Matter controller container can reach each other fine.
+See the [Matterbridge cameras](https://matterbridge.io/Camera.html) guide for WebRTC networking, ICE candidate diagnostics, and container configuration, including:
 
-The cause: Chromium-based browsers (Edge, Chrome) hide the page's real local IP behind a random `<uuid>.local` mDNS name in ICE host candidates by default. Resolving that name requires a real multicast DNS query/response over the LAN (see the Firefox limitation above). Docker Desktop's virtualized networking (WSL2/Hyper-V) does not forward multicast traffic between a container's network and the Windows/macOS host, so matterbridge's mDNS query for the browser's candidate name never reaches the browser, and the candidate can never resolve — no matter how the container networking is otherwise configured.
-
-Packet captures confirm this: the query correctly leaves the matterbridge container and even reaches other containers on the same Docker network, but never reaches a browser running on the host, and no reply is ever seen.
-
-The fix is on the browser side, not in this plugin: disable mDNS obfuscation of local ICE candidates so the browser advertises its real LAN IP instead of a `.local` name, which skips mDNS resolution entirely.
-
-- **Edge**: go to `edge://flags/#enable-webrtc-hide-local-ips-with-mdns`, set **"Anonymize local IPs exposed by WebRTC"** to **Disabled**, then relaunch the browser.
-- **Chrome**: the same flag is at `chrome://flags/#enable-webrtc-hide-local-ips-with-mdns`.
-- **Firefox**: open `about:config` and set `media.peerconnection.ice.obfuscate_host_addresses` to `false`. Note this alone may not be enough — per the Firefox limitation above, Firefox can still fall back to a useless link-local address on a non-secure-context page even with this preference disabled, so the page also needs to be served over HTTPS or via `localhost`.
-
-### Known limitation: a client with an unreachable network interface can slow down ICE negotiation logging
-
-A browser gathers one host ICE candidate per local network interface it sees, mDNS-obfuscated or not. When one of those interfaces has no multicast route to the machine running Matterbridge — a disconnected VPN adapter, a Hyper-V/WSL virtual switch, a second NIC on an unrelated subnet — werift-ice's mDNS resolution for that candidate's `*.local` name can never succeed, and takes the full per-candidate apply timeout (5s, see `ICE_CANDIDATE_APPLY_TIMEOUT_MS` in matterbridge's `packages/core/src/behaviors/webRtcTransportProviderServer.ts`) to give up on it.
-
-Candidates are applied concurrently, not one after another, so this doesn't compound: a candidate on a reachable interface succeeds in a few milliseconds without waiting behind a sibling candidate that's doomed to time out. `provideIceCandidates` also responds to the peer as soon as the candidates are recorded, rather than waiting for their application to finish — the same reason `SolicitOffer`/`ProvideOffer` already invoke Offer/Answer on the peer without blocking their own response — so an unreachable interface no longer delays the Matter command itself, only the background log entry for that specific candidate. If a stream is slow to start or intermittently fails specifically on a machine with multiple network interfaces/VPNs, this is the mechanism to check first (grep the Matterbridge log for `ICE candidate apply timeout`).
+- `MATTERBRIDGE_ICE_PORT_RANGE` and `MATTERBRIDGE_ICE_HOST_ADDRESSES` for Docker, dev containers, and firewalled hosts.
+- Browser mDNS obfuscation of local ICE candidates (`*.local` names) and per-candidate apply timeouts on unreachable interfaces.
+- Disabling Docker Desktop's kernel networking for UDP (`KernelForUDP`) on macOS when ICE stays stuck in `checking`.
 
 ### Media test assets
 

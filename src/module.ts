@@ -30,6 +30,7 @@ import { hasFfmpeg, installFfmpeg, MatterbridgeBindingServer } from 'matterbridg
 import {
   AudioDoorbell,
   Camera,
+  CameraController,
   type CameraOptions,
   Chime,
   closeWebRtcSessions,
@@ -53,10 +54,14 @@ export type CameraPlatformConfig = PlatformConfig & {
   autoInstallFfmpeg: boolean;
   videoGenerator: 'none' | 'test' | 'webcam' | 'rtsp';
   videoSource?: string;
-  videoResolution: 'auto' | '640x480' | '1280x720' | '1920x1080';
+  videoResolution: 'auto' | '1920x1080' | '1280x720' | '640x360' | '1280x960' | '640x480' | '320x240';
   videoBitrate: number;
   audioGenerator: 'none' | 'test' | 'microphone' | 'rtsp';
   audioSource?: string;
+  privacy: boolean;
+  watermark: boolean;
+  osd: boolean;
+  hardPrivacyModeOn: boolean;
   animationInterval: number;
 };
 
@@ -90,8 +95,8 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
     super(matterbridge, log, config);
 
     // Verify that Matterbridge is the correct version
-    if (typeof this.verifyMatterbridgeVersion !== 'function' || !this.verifyMatterbridgeVersion('3.11.3')) {
-      throw new Error(`This plugin requires Matterbridge version >= "3.11.3". Please update Matterbridge to the latest version in the frontend.`);
+    if (typeof this.verifyMatterbridgeVersion !== 'function' || !this.verifyMatterbridgeVersion('3.11.9')) {
+      throw new Error(`This plugin requires Matterbridge version >= "3.11.9". Please update Matterbridge to the latest version in the frontend.`);
     }
 
     this.log.info(`Initializing platform ${this.config.name}...`);
@@ -104,6 +109,10 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
     this.config.videoResolution ??= 'auto';
     this.config.videoBitrate ??= 1000;
     this.config.audioGenerator ??= 'test';
+    this.config.privacy ??= true;
+    this.config.watermark ??= true;
+    this.config.osd ??= true;
+    this.config.hardPrivacyModeOn ??= false;
     this.config.animationInterval ??= 60;
     this.config.debug ??= false;
     this.config.unregisterOnShutdown ??= false;
@@ -151,7 +160,6 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
     await this.clearSelect();
 
     const exampleChime = new Chime('Chime', 'CHIME-001', {
-      identifyTime: 5,
       identifyType: Identify.IdentifyType.AudibleBeep,
       powerSourceType: 'Replaceable',
       installedChimeSounds: [
@@ -165,23 +173,20 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
     await this.addDevice(exampleChime);
 
     const exampleDoorbell = new Doorbell('Doorbell', 'DOORBELL-001', {
-      identifyTime: 5,
       identifyType: Identify.IdentifyType.VisibleIndicator,
       powerSourceType: 'Rechargeable',
     });
     await this.addDevice(exampleDoorbell);
 
     const exampleAudioDoorbell = new AudioDoorbell('Audio Doorbell', 'AUDIODOORBELL-001', {
-      identifyTime: 5,
       identifyType: Identify.IdentifyType.VisibleIndicator,
       powerSourceType: 'Replaceable',
-      weriftOfferOptions: { ...this.weriftOfferOptions },
+      weriftOfferOptions: { ...this.weriftOfferOptions, offerVideo: false, videoSource: 'none' },
     });
     await this.addDevice(exampleAudioDoorbell);
 
     // A Snapshot Camera has no WebRTC video stream: it captures its snapshots directly from the configured video source
     const exampleSnapshotCamera = new SnapshotCamera('Snapshot Camera', 'SNAPSHOTCAMERA-001', {
-      identifyTime: 5,
       identifyType: Identify.IdentifyType.VisibleIndicator,
       powerSourceType: 'Wired',
       snapshotSource: this.config.videoGenerator === 'none' ? undefined : this.config.videoGenerator,
@@ -189,44 +194,70 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
     });
     await this.addDevice(exampleSnapshotCamera);
 
-    const exampleCamera = new Camera('Camera', 'CAMERA-001', { weriftOfferOptions: { ...this.weriftOfferOptions } });
+    const exampleCamera = new Camera('Camera', 'CAMERA-001', {
+      privacy: this.config.privacy,
+      watermark: this.config.watermark,
+      osd: this.config.osd,
+      hardPrivacyModeOn: this.config.hardPrivacyModeOn,
+      weriftOfferOptions: { ...this.weriftOfferOptions },
+    });
     await this.addDevice(exampleCamera);
 
     const examplePtzCamera = new Camera('PTZ Camera', 'PTZCAMERA-001', {
-      identifyTime: 5,
       identifyType: Identify.IdentifyType.VisibleIndicator,
       powerSourceType: 'Wired',
       ptz: true,
+      privacy: this.config.privacy,
+      watermark: this.config.watermark,
+      osd: this.config.osd,
+      hardPrivacyModeOn: this.config.hardPrivacyModeOn,
       weriftOfferOptions: { ...this.weriftOfferOptions },
     });
     await this.addDevice(examplePtzCamera);
 
     const exampleFloodlightCamera = new FloodlightCamera('Floodlight Camera', 'FLOODLIGHTCAMERA-001', {
       powerSourceType: 'Battery',
-      cameraOptions: { identifyTime: 5, identifyType: Identify.IdentifyType.VisibleIndicator, weriftOfferOptions: { ...this.weriftOfferOptions } },
+      cameraOptions: {
+        identifyType: Identify.IdentifyType.VisibleIndicator,
+        privacy: this.config.privacy,
+        watermark: this.config.watermark,
+        osd: this.config.osd,
+        hardPrivacyModeOn: this.config.hardPrivacyModeOn,
+        weriftOfferOptions: { ...this.weriftOfferOptions },
+      },
       lightOptions: { name: 'Floodlight' },
     });
     await this.addDevice(exampleFloodlightCamera);
 
     const exampleIntercom = new Intercom('Intercom', 'INTERCOM-001', {
-      identifyTime: 5,
       identifyType: Identify.IdentifyType.VisibleIndicator,
       powerSourceType: 'Replaceable',
-      weriftOfferOptions: { ...this.weriftOfferOptions },
+      weriftOfferOptions: { ...this.weriftOfferOptions, offerVideo: false, videoSource: 'none' },
     });
     await this.addDevice(exampleIntercom);
 
     const exampleVideoDoorbell = new VideoDoorbell('Video Doorbell', 'VIDEODOORBELL-001', {
       powerSourceType: 'Wired',
-      cameraOptions: { identifyTime: 5, identifyType: Identify.IdentifyType.VisibleIndicator, weriftOfferOptions: { ...this.weriftOfferOptions } },
+      cameraOptions: {
+        identifyType: Identify.IdentifyType.VisibleIndicator,
+        privacy: this.config.privacy,
+        watermark: this.config.watermark,
+        osd: this.config.osd,
+        hardPrivacyModeOn: this.config.hardPrivacyModeOn,
+        weriftOfferOptions: { ...this.weriftOfferOptions },
+      },
     });
     await this.addDevice(exampleVideoDoorbell);
+
+    const exampleCameraController = new CameraController('Camera Controller', 'CAMERACONTROLLER-001', {
+      powerSourceType: 'Wired',
+    });
+    await this.addDevice(exampleCameraController);
 
     // We add below the server chime and doorbell as separate Matter nodes (mode: 'server'), rather than as bridged endpoints, so that they can be bound to each other to test Doorbell (see the README's Doorbell pairing section).
     // Each server-mode device has a Common Number tag, so it stays distinct from a sibling of the same device type when the test environment adds it under the aggregator.
 
     const serverChime = new Chime('Server Chime', 'SERVER-CHIME-001', {
-      identifyTime: 5,
       identifyType: Identify.IdentifyType.AudibleBeep,
       powerSourceType: 'Battery',
       installedChimeSounds: [
@@ -245,7 +276,7 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
     });
     // A separate Matter node (mode: 'server') owns its Root Node, so it can carry the Root Node clusters a Camera requires
     // (Power Source, Time Synchronization, TLS Certificate Management and TLS Client Management), which a bridged Camera cannot.
-    if (serverChime.serverNode) addRootNodeCamera(serverChime);
+    if (serverChime.serverNode) await addRootNodeCamera(serverChime);
 
     const serverDoorbell = new Doorbell('Server Doorbell', 'SERVER-DOORBELL-001', {
       tagList: [getSemtag(CommonNumberTag.One, 'Server Doorbell')],
@@ -254,7 +285,7 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
     await this.addDevice(serverDoorbell);
     // A separate Matter node (mode: 'server') owns its Root Node, so it can carry the Root Node clusters a Camera requires
     // (Power Source, Time Synchronization, TLS Certificate Management and TLS Client Management), which a bridged Camera cannot.
-    if (serverDoorbell.serverNode) addRootNodeCamera(serverDoorbell);
+    if (serverDoorbell.serverNode) await addRootNodeCamera(serverDoorbell);
 
     // 2 separate Matter node (mode: 'server'), rather than a second bridged endpoint, so Intercom 1 and Intercom 2 can
     // be bound to each other to test two-way calling (see the README's Intercom pairing section).
@@ -262,26 +293,29 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
     const serverIntercom1 = new Intercom('Server Intercom 1', 'SERVER-INTERCOM1-001', {
       tagList: [getSemtag(CommonNumberTag.One, 'Server Intercom 1')],
       mode: 'server',
-      weriftOfferOptions: { ...this.weriftOfferOptions },
+      weriftOfferOptions: { ...this.weriftOfferOptions, offerVideo: false, videoSource: 'none' },
     });
     await this.addDevice(serverIntercom1);
     // A separate Matter node (mode: 'server') owns its Root Node, so it can carry the Root Node clusters a Camera requires
     // (Power Source, Time Synchronization, TLS Certificate Management and TLS Client Management), which a bridged Camera cannot.
-    if (serverIntercom1.serverNode) addRootNodeCamera(serverIntercom1);
+    if (serverIntercom1.serverNode) await addRootNodeCamera(serverIntercom1);
 
     const serverIntercom2 = new Intercom('Server Intercom 2', 'SERVER-INTERCOM2-001', {
       tagList: [getSemtag(CommonNumberTag.Two, 'Server Intercom 2')],
       mode: 'server',
-      weriftOfferOptions: { ...this.weriftOfferOptions },
+      weriftOfferOptions: { ...this.weriftOfferOptions, offerVideo: false, videoSource: 'none' },
     });
     await this.addDevice(serverIntercom2);
     // A separate Matter node (mode: 'server') owns its Root Node, so it can carry the Root Node clusters a Camera requires
     // (Power Source, Time Synchronization, TLS Certificate Management and TLS Client Management), which a bridged Camera cannot.
-    if (serverIntercom2.serverNode) addRootNodeCamera(serverIntercom2);
+    if (serverIntercom2.serverNode) await addRootNodeCamera(serverIntercom2);
 
     const serverCamera = new Camera('Server Camera', 'SERVER-CAMERA-001', {
-      identifyTime: 5,
       identifyType: Identify.IdentifyType.VisibleIndicator,
+      privacy: this.config.privacy,
+      watermark: this.config.watermark,
+      osd: this.config.osd,
+      hardPrivacyModeOn: this.config.hardPrivacyModeOn,
       tagList: [getSemtag(CommonNumberTag.One, 'Server Camera')],
       mode: 'server',
       weriftOfferOptions: { ...this.weriftOfferOptions },
@@ -289,7 +323,7 @@ export class ExampleMatterbridgeCameraPlatform extends MatterbridgeDynamicPlatfo
     await this.addDevice(serverCamera);
     // A separate Matter node (mode: 'server') owns its Root Node, so it can carry the Root Node clusters a Camera requires
     // (Power Source, Time Synchronization, TLS Certificate Management and TLS Client Management), which a bridged Camera cannot.
-    if (serverCamera.serverNode) addRootNodeCamera(serverCamera);
+    if (serverCamera.serverNode) await addRootNodeCamera(serverCamera);
 
     this.log.info(`Platform ${this.config.name} started successfully`);
   }

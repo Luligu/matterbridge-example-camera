@@ -71,22 +71,25 @@ export class RootPowerSourceServer extends PowerSourceServer.with(PowerSource.Fe
  * @param {MatterbridgeEndpoint} device - A Camera device registered with `mode: 'server'`. Must be called after
  * `await this.registerDevice(device)` has resolved, since `device.serverNode` (the independent Matter server node
  * hosting the device's own Root Node) is only created as part of device registration.
- * @returns {MatterbridgeEndpoint} The same device, for chaining.
+ * @returns {Promise<MatterbridgeEndpoint>} The same device, for chaining.
  * @throws {Error} If `device.serverNode` is not set, i.e. the device was not registered with `mode: 'server'`.
  *
  * @remarks
+ * Also ensures `TimeSynchronization.id` is listed in the Root Node's Descriptor `clientList` (for
+ * `TimeSyncWithClientCond`, matching Matterbridge's `rootCameraEndpoint()`).
+ *
  * `device.serverNode` is not a documented plugin API: Matterbridge does not currently expose a supported way for
  * plugin code to configure a `mode: 'server'` device's Root Node, so this helper reaches into the underlying
  * matter.js `ServerNode` directly. It may need to be revisited if Matterbridge core adds first-class support for this.
  */
-export function addRootNodeCamera(device: MatterbridgeEndpoint): MatterbridgeEndpoint {
+export async function addRootNodeCamera(device: MatterbridgeEndpoint): Promise<MatterbridgeEndpoint> {
   if (!device.serverNode) {
     throw new Error(`addRootNodeCamera requires device.serverNode to be set: register the device with mode: 'server' before calling this helper.`);
   }
   const root = device.serverNode;
 
   // Matter 1.6.1 § 16.1.5 and § 2.1.4: PowerSourceCond is mandatory for a Camera, so the Power Source device type is on the Root Node.
-  // Matterbridge already adds a Wired Power Source to the Root Node with --root-power-source or MATTERBRIDGE_CHIP_TEST: keep it.
+  // Matterbridge already adds a Wired Power Source to the Root Node with --root-camera or MATTERBRIDGE_CHIP_TEST: keep it.
   if (!root.behaviors.supported.powerSource) {
     root.behaviors.require(RootPowerSourceServer, {
       status: PowerSource.PowerSourceStatus.Active,
@@ -136,6 +139,11 @@ export function addRootNodeCamera(device: MatterbridgeEndpoint): MatterbridgeEnd
       maxProvisioned: 5,
       provisionedEndpoints: [],
     });
+  }
+  // Matter 1.6.1 § 16.1.5 and § 2.1.6: TimeSyncWithClientCond also requires the Time Synchronization client cluster on the Root Node.
+  const currentClientList = root.stateOf(DescriptorServer).clientList;
+  if (!currentClientList.includes(TimeSynchronization.id)) {
+    await root.setStateOf(DescriptorServer, { clientList: [...currentClientList, TimeSynchronization.id] });
   }
   // root.lifecycle.online.on(() => Logger.get('Root Server Node').info(root));
   return device;

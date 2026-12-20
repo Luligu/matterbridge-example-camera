@@ -34,8 +34,23 @@ If you like this project and find it useful, please consider giving it a star on
 
 ## [1.0.2] - Dev branch
 
+### Breaking changes
+
+- [matterbridge]: Require Matterbridge 3.11.9 or later.
+
+### Added
+
+- [config]: Add the `640x360`, `1280x960` and `320x240` video resolutions and the matching bitrate hints.
+- [config]: Add the `privacy`, `watermark` and `osd` boolean options (default `true`) and pass them to all camera devices.
+- [config]: Add the `hardPrivacyModeOn` boolean option (default `false`) and pass it to all camera devices.
+- [devices]: Add the `CameraController` device.
+
 ### Changed
 
+- [package]: Set the automator workflow to dev.
+- [rootNode]: Register the Time Synchronization client cluster on the Root Node Descriptor `clientList`.
+- [devices]: Disable video offer and video source on audio-only devices (`AudioDoorbell` and `Intercom`) and drop no-op `identifyTime` options.
+- [docs]: Update `README.md`, `package.json`, schema metadata and `chipTests.json` for Matter 1.6.1 and Matterbridge 3.11.9.
 - [package]: Bump `@types/node` to v.26.6.12.
 - [package]: Bump `oxfmt` to v.0.83.0.
 - [package]: Bump `oxlint` to v.1.98.0.

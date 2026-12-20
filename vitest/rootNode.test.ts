@@ -67,25 +67,34 @@ describe('addRootNodeCamera', () => {
     vi.restoreAllMocks();
   });
 
-  it('should throw if device.serverNode is not set', () => {
+  it('should throw if device.serverNode is not set', async () => {
     const device = new Camera('Root Node Camera No Server', 'ROOTNODE-NOSERVER');
     expect(device.serverNode).toBeUndefined();
-    expect(() => addRootNodeCamera(device)).toThrow(`addRootNodeCamera requires device.serverNode to be set: register the device with mode: 'server' before calling this helper.`);
+    await expect(addRootNodeCamera(device)).rejects.toThrow(
+      `addRootNodeCamera requires device.serverNode to be set: register the device with mode: 'server' before calling this helper.`,
+    );
   });
 
   it('should keep the Power Source that Matterbridge already added to the Root Node', async () => {
-    // Matterbridge adds a Wired Power Source to the Root Node of every server node with --root-power-source or MATTERBRIDGE_CHIP_TEST
+    // Matterbridge adds a Wired Power Source to the Root Node of every server node with --root-camera or MATTERBRIDGE_CHIP_TEST
     const require = vi.fn();
+    const stateOf = vi.fn(() => ({ clientList: [] }));
+    const setStateOf = vi.fn(async () => {});
     const device = new Camera('Root Node Camera Power Source', 'ROOTNODE-POWERSOURCE');
-    device.serverNode = { behaviors: { supported: { powerSource: PowerSourceServer.with(PowerSource.Feature.Wired) }, require } } as unknown as MatterbridgeEndpoint['serverNode'];
+    device.serverNode = {
+      behaviors: { supported: { powerSource: PowerSourceServer.with(PowerSource.Feature.Wired) }, require },
+      stateOf,
+      setStateOf,
+    } as unknown as MatterbridgeEndpoint['serverNode'];
 
-    expect(addRootNodeCamera(device)).toBe(device);
+    expect(await addRootNodeCamera(device)).toBe(device);
 
     expect(require.mock.calls.map(([type]) => type)).toEqual([
       MatterbridgeTimeSynchronizationServer,
       MatterbridgeTlsCertificateManagementServer,
       MatterbridgeTlsClientManagementServer,
     ]);
+    expect(setStateOf).toHaveBeenCalledWith(DescriptorServer, { clientList: [TimeSynchronization.id] });
   });
 
   it.each([
@@ -94,22 +103,27 @@ describe('addRootNodeCamera', () => {
     ['tlsClientManagement', MatterbridgeTlsClientManagementServer],
   ] as const)('should preserve the existing %s server while adding missing servers', async (id, behavior) => {
     const require = vi.fn();
+    const stateOf = vi.fn(() => ({ clientList: [TimeSynchronization.id] }));
+    const setStateOf = vi.fn(async () => {});
     const device = new Camera('Root Node Existing Server', 'ROOTNODE-EXISTING');
     device.serverNode = {
       behaviors: { supported: { powerSource: PowerSourceServer.with(PowerSource.Feature.Wired), [id]: behavior }, require },
+      stateOf,
+      setStateOf,
     } as unknown as MatterbridgeEndpoint['serverNode'];
 
-    expect(addRootNodeCamera(device)).toBe(device);
+    expect(await addRootNodeCamera(device)).toBe(device);
     expect(require.mock.calls.map(([type]) => type)).toEqual(
       [MatterbridgeTimeSynchronizationServer, MatterbridgeTlsCertificateManagementServer, MatterbridgeTlsClientManagementServer].filter((type) => type !== behavior),
     );
+    expect(setStateOf).not.toHaveBeenCalled();
   });
 
   it('should configure the Root Node of a mode: server Camera device', async () => {
     const device = new Camera('Root Node Camera', 'ROOTNODE-CAMERA');
     device.serverNode = server;
 
-    expect(addRootNodeCamera(device)).toBe(device);
+    expect(await addRootNodeCamera(device)).toBe(device);
 
     // RootPowerSourceServer acquires the Descriptor lock asynchronously, so the Power Source device type and cluster are
     // added in the same transaction without the `synchronous-transaction-conflict` with the Descriptor reactor.
@@ -135,8 +149,9 @@ describe('addRootNodeCamera', () => {
       expect(agent.get(MatterbridgeTlsClientManagementServer)).toBeInstanceOf(TlsClientManagementServer);
     });
 
-    // The Root Node lists the Power Source device type and reports the Wired Power Source
+    // The Root Node lists the Power Source device type, the Time Synchronization client cluster, and reports the Wired Power Source
     expect(server.stateOf(DescriptorServer).deviceTypeList.map((dt) => dt.deviceType)).toEqual([DeviceTypeId(0x0016), DeviceTypeId(0x0011)]);
+    expect(server.stateOf(DescriptorServer).clientList).toContain(TimeSynchronization.id);
     expect(server.stateOf(RootPowerSourceServer).status).toBe(PowerSource.PowerSourceStatus.Active);
     expect(server.stateOf(RootPowerSourceServer).wiredCurrentType).toBe(PowerSource.WiredCurrentType.Ac);
 
