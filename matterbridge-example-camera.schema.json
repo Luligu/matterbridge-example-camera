@@ -71,14 +71,14 @@
     },
     "videoResolution": {
       "title": "Video Resolution",
-      "description": "Video resolution for every video source, including test. auto uses the largest of these resolutions that fits the one requested by the controller (the allocated video stream's maxResolution) instead of a fixed value.",
+      "description": "Video resolution for every video source, including test. auto selects the largest of these resolutions matching the allocated video stream's codec, resolution bounds, and maximum bitrate instead of a fixed value.",
       "type": "string",
       "enum": ["auto", "1920x1080", "1280x720", "640x360", "1280x960", "640x480", "320x240"],
       "default": "auto"
     },
     "videoBitrate": {
       "title": "Video Bitrate",
-      "description": "Target encoder bitrate (kbps) for every video source, including test, regardless of resolution. Default is 1000. Suggested values: ~300 for 320x240, ~600 for 640x360, ~800 for 640x480, ~2000 for 1280x720, ~2200 for 1280x960, ~2500 for 1920x1080.",
+      "description": "Target encoder bitrate (kbps) for every video source, including test. In auto mode, Matterbridge keeps the target bitrate within the allocated stream's range and at or above the selected resolution's minimum bitrate. Default is 1000. Suggested values: ~300 for 320x240, ~600 for 640x360, ~800 for 640x480, ~2000 for 1280x720, ~2200 for 1280x960, ~2500 for 1920x1080.",
       "type": "number",
       "default": 1000
     },
