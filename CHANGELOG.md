@@ -34,9 +34,14 @@ If you like this project and find it useful, please consider giving it a star on
 
 ## [1.0.3] - Dev branch
 
+### Breaking changes
+
+- [matterbridge]: Require Matterbridge 3.11.10 or later.
+
 ### Changed
 
 - [docs]: Correct the `auto` resolution fallback and bitrate descriptions in the README and schema.
+- [package]: Set the automator workflow to `dev`.
 
 <a href="https://www.buymeacoffee.com/luligugithub"><img src="https://matterbridge.io/assets/bmc-button.svg" alt="Buy me a coffee" width="80"></a>
 

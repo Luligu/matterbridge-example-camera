@@ -39,7 +39,7 @@ Thanks to [Ludovic BOUÉ](https://github.com/lboue) for his contributions to thi
 
 ## Requirements
 
-Requires Matterbridge `3.11.9` or later.
+Requires Matterbridge `3.11.10` or later.
 
 Requires [`ffmpeg`](https://ffmpeg.org/) to be installed on the host or in the container. The resolver checks the system command and common installation directories on Linux, macOS, and Windows.
 
@@ -215,7 +215,7 @@ The platform configuration controls WebRTC video injection with these properties
 
 - `videoSource` is optional and has no default. For the `webcam` generator it contains the OS-specific ffmpeg device identifier — e.g. `/dev/video0` on Linux (v4l2), an avfoundation index such as `0` on macOS, or a device name such as `Integrated Camera` on Windows (dshow). For the `rtsp` generator it instead holds the RTSP url, e.g. `rtsp://user:password@host:554/path`. Selecting the `webcam` or `rtsp` generator without this property is a configuration error: no video track is injected and snapshots fail.
 
-- `videoResolution` is required and accepts `auto`, `1920x1080`, `1280x720` or `640x360` (16:9), or `1280x960`, `640x480` or `320x240` (4:3). It defaults to `auto`, which follows the resolution of the video stream allocated by the controller for the session (see below), falling back to `640x360` only when there is none. If no resolution fits the stream, the session fails with `DYNAMIC_CONSTRAINT_ERROR`. A fixed resolution always wins over what the controller requested. The actual achievable frame rate depends on the webcam and can be much lower than 30 FPS at higher resolutions (check with `v4l2-ctl -d <device> --list-formats-ext` on Linux).
+- `videoResolution` is required and accepts `auto`, `1920x1080`, `1280x720` or `640x360` (16:9), or `1280x960`, `640x480` or `320x240` (4:3). It defaults to `auto`, which follows the resolution of the video stream allocated by the controller for the session (see below), falling back to `640x360` only when there is none. If no resolution fits the stream, the session fails with `DYNAMIC_CONSTRAINT_ERROR`. A fixed resolution is the maximum: the camera advertises no larger size, and a controller that asks for less gets a smaller video. The actual achievable frame rate depends on the webcam and can be much lower than 30 FPS at higher resolutions (check with `v4l2-ctl -d <device> --list-formats-ext` on Linux).
 
 - `videoBitrate` is required and accepts a number (the target encoder bitrate in kbps). It defaults to `1000`. It applies to every video source, including the `test` pattern. Since the encoder always uses `-preset ultrafast -tune zerolatency` for low-latency live view (lower compression efficiency than slower presets), suggested values are higher than typical streaming guides: ~300 for `320x240`, ~600 for `640x360`, ~800 for `640x480`, ~2000 for `1280x720`, ~2200 for `1280x960`, ~2500 for `1920x1080`.
 
