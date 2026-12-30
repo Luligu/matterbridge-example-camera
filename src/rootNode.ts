@@ -53,12 +53,12 @@ export class RootPowerSourceServer extends PowerSourceServer.with(PowerSource.Fe
 
 /**
  * Configures the Root Node (endpoint 0) of a `mode: 'server'` Camera device's own Matter server node with the
- * clusters required by the Camera device type's Root Node Condition Requirements (Matter 1.6.1 Device Library
- * specification, clause 16.1.5 "Condition Requirements"): `TLSCertificatesCond`, `PowerSourceCond`,
+ * clusters required by the Camera device type's Root Node Condition Requirements
+ * (Matter 1.6.1 Device Library § 16.1.5): `TLSCertificatesCond`, `PowerSourceCond`,
  * `TimeSyncWithNTPCCond`, `TimeSyncWithClientCond`, `TimeSyncWithTZCond` and `TLSClientCond`.
  *
- * Per clause 2.1 "Root Node Device Type" (§2.1.4 "Device Type Requirements", §2.1.5 "Cluster Requirements", §2.1.6
- * "Element Requirements"), these six conditions resolve to:
+ * Per the Root Node device type, Cluster and Element Requirements
+ * (Matter 1.6.1 Device Library § 2.1.4, § 2.1.5, § 2.1.6), these six conditions resolve to:
  * - Power Source (0x0011) composed onto the Root Node itself (`PowerSourceCond`).
  * - Time Synchronization (0x0038) server with the TimeSyncClient, NtpClient and TimeZone features enabled
  *   (`TimeSyncWithClientCond`, `TimeSyncWithNTPCCond`, `TimeSyncWithTZCond`).
@@ -88,7 +88,7 @@ export async function addRootNodeCamera(device: MatterbridgeEndpoint): Promise<M
   }
   const root = device.serverNode;
 
-  // Matter 1.6.1 § 16.1.5 and § 2.1.4: PowerSourceCond is mandatory for a Camera, so the Power Source device type is on the Root Node.
+  // Matter 1.6.1 Device Library § 16.1.5, § 2.1.4: PowerSourceCond is mandatory for a Camera, so the Power Source device type is on the Root Node.
   // Matterbridge already adds a Wired Power Source to the Root Node with --root-camera or MATTERBRIDGE_CHIP_TEST: keep it.
   if (!root.behaviors.supported.powerSource) {
     root.behaviors.require(RootPowerSourceServer, {
@@ -102,7 +102,7 @@ export async function addRootNodeCamera(device: MatterbridgeEndpoint): Promise<M
   // RootPowerSourceServer.initialize() adds the Power Source (0x0011) device type to the Root Node's Descriptor
   // deviceTypeList, alongside the Root Node (0x0016) entry matter.js already sets, in the same transaction.
 
-  // Matter 1.6.1 § 16.1.5 and § 2.1.6: TimeSyncWithClientCond, TimeSyncWithNTPCCond and TimeSyncWithTZCond are mandatory for a Camera, so the
+  // Matter 1.6.1 Device Library § 16.1.5, § 2.1.5, § 2.1.6: TimeSyncWithClientCond, TimeSyncWithNTPCCond and TimeSyncWithTZCond are mandatory for a Camera, so the
   // Root Node has Time Synchronization with the TimeSyncClient, NTPClient and TimeZone features, backed by the host clock.
   if (!root.behaviors.supported.timeSynchronization) {
     root.behaviors.require(MatterbridgeTimeSynchronizationServer, {
@@ -117,13 +117,13 @@ export async function addRootNodeCamera(device: MatterbridgeEndpoint): Promise<M
       dstOffset: [],
       localTime: null,
       timeZoneDatabase: TimeSynchronization.TimeZoneDatabase.None,
-      // Matter 1.6.1 § 11.17.8.11: TimeZoneListMaxSize is 1 or 2, the second entry handling a scheduled time zone change.
+      // Matter 1.6.1 Core § 11.17.8.11: TimeZoneListMaxSize is 1 or 2, the second entry handling a scheduled time zone change.
       timeZoneListMaxSize: 2,
       dstOffsetListMaxSize: 2,
     });
   }
 
-  // Matter 1.6.1 § 16.1.5 and § 2.1.5: TLSCertificatesCond is mandatory for a Camera, so the Root Node has the TLS Certificate Management server.
+  // Matter 1.6.1 Device Library § 16.1.5, § 2.1.5: TLSCertificatesCond is mandatory for a Camera, so the Root Node has the TLS Certificate Management server.
   if (!root.behaviors.supported.tlsCertificateManagement) {
     root.behaviors.require(MatterbridgeTlsCertificateManagementServer, {
       maxRootCertificates: 5,
@@ -133,14 +133,14 @@ export async function addRootNodeCamera(device: MatterbridgeEndpoint): Promise<M
     });
   }
 
-  // Matter 1.6.1 § 16.1.5 and § 2.1.5: TLSClientCond is mandatory for a Camera, so the Root Node has the TLS Client Management server.
+  // Matter 1.6.1 Device Library § 16.1.5, § 2.1.5: TLSClientCond is mandatory for a Camera, so the Root Node has the TLS Client Management server.
   if (!root.behaviors.supported.tlsClientManagement) {
     root.behaviors.require(MatterbridgeTlsClientManagementServer, {
       maxProvisioned: 5,
       provisionedEndpoints: [],
     });
   }
-  // Matter 1.6.1 § 16.1.5 and § 2.1.6: TimeSyncWithClientCond also requires the Time Synchronization client cluster on the Root Node.
+  // Matter 1.6.1 Device Library § 16.1.5, § 2.1.5: TimeSyncWithClientCond also requires the Time Synchronization client cluster on the Root Node.
   const currentClientList = root.stateOf(DescriptorServer).clientList;
   if (!currentClientList.includes(TimeSynchronization.id)) {
     await root.setStateOf(DescriptorServer, { clientList: [...currentClientList, TimeSynchronization.id] });
