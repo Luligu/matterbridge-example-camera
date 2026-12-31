@@ -38,9 +38,14 @@ If you like this project and find it useful, please consider giving it a star on
 
 - [matterbridge]: Require Matterbridge 3.11.10 or later.
 
+### Added
+
+- [config]: Add the `imageControl` option (default `true`) to expose the rotation and flip controls on the camera devices.
+
 ### Changed
 
 - [docs]: Correct the `auto` resolution fallback and bitrate descriptions in the README and schema.
+- [docs]: Remove the automatic stream selection and allocation from the README: with Matterbridge 3.11.10 the controller allocates the streams.
 - [package]: Set the automator workflow to `dev`.
 
 <a href="https://www.buymeacoffee.com/luligugithub"><img src="https://matterbridge.io/assets/bmc-button.svg" alt="Buy me a coffee" width="80"></a>

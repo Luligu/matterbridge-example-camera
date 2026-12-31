@@ -13,6 +13,7 @@
   "osd": true,
   "nightVision": true,
   "storage": true,
+  "imageControl": true,
   "hardPrivacyModeOn": false,
   "animationInterval": 60,
   "debug": false,

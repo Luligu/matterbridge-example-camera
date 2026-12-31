@@ -14,6 +14,7 @@
     "osd": true,
     "nightVision": true,
     "storage": true,
+    "imageControl": true,
     "hardPrivacyModeOn": false,
     "animationInterval": 0,
     "debug": false,

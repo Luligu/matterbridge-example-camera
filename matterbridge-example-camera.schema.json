@@ -124,6 +124,12 @@
       "type": "boolean",
       "default": true
     },
+    "imageControl": {
+      "title": "Image Control",
+      "description": "Expose the ImageControl (ICTL) feature and its attributes (ImageRotation, ImageFlipHorizontal, ImageFlipVertical) on the camera devices. The controls start at 0 degrees and not flipped, and do not change the image.",
+      "type": "boolean",
+      "default": true
+    },
     "hardPrivacyModeOn": {
       "title": "Hard Privacy Mode On",
       "description": "Initial state of the read-only HardPrivacyModeOn physical privacy switch exposed on the camera devices. When enabled, WebRTC media is paused and new WebRTC sessions and snapshots are blocked.",

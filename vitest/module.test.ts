@@ -130,6 +130,7 @@ describe('TestPlatform', () => {
       privacy: undefined,
       watermark: undefined,
       osd: undefined,
+      imageControl: undefined,
       hardPrivacyModeOn: undefined,
     } as unknown as CameraPlatformConfig;
     const emptyConfigPlatform = new ExampleMatterbridgeCameraPlatform(matterbridge, log, emptyConfig);
@@ -151,6 +152,7 @@ describe('TestPlatform', () => {
       expect(emptyConfigPlatform.config.osd).toBe(true);
       expect(emptyConfigPlatform.config.nightVision).toBe(true);
       expect(emptyConfigPlatform.config.storage).toBe(true);
+      expect(emptyConfigPlatform.config.imageControl).toBe(true);
       expect(emptyConfigPlatform.config.hardPrivacyModeOn).toBe(false);
       expect(emptyConfigPlatform.weriftOfferOptions).toEqual({
         offerVideo: true,
@@ -275,11 +277,11 @@ describe('TestPlatform', () => {
   });
 
   it.each([
-    { privacy: false, watermark: false, osd: false, nightVision: true, storage: true, hardPrivacyModeOn: true },
-    { privacy: true, watermark: true, osd: true, nightVision: false, storage: false, hardPrivacyModeOn: false },
+    { privacy: false, watermark: false, osd: false, nightVision: true, storage: true, imageControl: false, hardPrivacyModeOn: true },
+    { privacy: true, watermark: true, osd: true, nightVision: false, storage: false, imageControl: true, hardPrivacyModeOn: false },
   ])(
-    'should propagate privacy=$privacy, watermark=$watermark, osd=$osd, nightVision=$nightVision, storage=$storage, hardPrivacyModeOn=$hardPrivacyModeOn to all camera devices and disable video on audio-only devices',
-    async ({ privacy, watermark, osd, nightVision, storage, hardPrivacyModeOn }) => {
+    'should propagate privacy=$privacy, watermark=$watermark, osd=$osd, nightVision=$nightVision, storage=$storage, imageControl=$imageControl, hardPrivacyModeOn=$hardPrivacyModeOn to all camera devices and disable video on audio-only devices',
+    async ({ privacy, watermark, osd, nightVision, storage, imageControl, hardPrivacyModeOn }) => {
       const featurePlatform = new ExampleMatterbridgeCameraPlatform(matterbridge, log, {
         ...config,
         videoGenerator: 'test',
@@ -288,6 +290,7 @@ describe('TestPlatform', () => {
         osd,
         nightVision,
         storage,
+        imageControl,
         hardPrivacyModeOn,
       });
       addMatterbridge(featurePlatform);
@@ -315,6 +318,7 @@ describe('TestPlatform', () => {
           expect(supportedFeatures.has('OSD')).toBe(osd);
           expect(supportedFeatures.has('NV')).toBe(nightVision);
           expect(supportedFeatures.has('STOR')).toBe(storage);
+          expect(supportedFeatures.has('ICTL')).toBe(imageControl);
           const avsmOptions: { hardPrivacyModeOn?: boolean } | undefined = endpoint.behaviors.optionsFor(avsmBehavior);
           expect(avsmOptions?.hardPrivacyModeOn).toBe(hardPrivacyModeOn);
         }
