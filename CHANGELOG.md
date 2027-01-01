@@ -47,6 +47,9 @@ If you like this project and find it useful, please consider giving it a star on
 - [docs]: Correct the `auto` resolution fallback and bitrate descriptions in the README and schema.
 - [docs]: Remove the automatic stream selection and allocation from the README: with Matterbridge 3.11.10 the controller allocates the streams.
 - [package]: Set the automator workflow to `dev`.
+- [package]: Upgrade package.
+- [package]: Bump `oxfmt` to v.0.85.0.
+- [package]: Bump `oxlint` to v.1.100.0.
 
 <a href="https://www.buymeacoffee.com/luligugithub"><img src="https://matterbridge.io/assets/bmc-button.svg" alt="Buy me a coffee" width="80"></a>
 
